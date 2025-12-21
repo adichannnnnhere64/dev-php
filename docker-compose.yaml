@@ -9,20 +9,48 @@ services:
       - "--providers.docker.exposedbydefault=false"
       - "--providers.docker.network=web_dev-network"
       - "--entrypoints.web.address=:80"
-      - "--api=true" 
-      - "--api.dashboard=true" 
+      - "--api=true"
+      - "--api.dashboard=true"
       - "--log.level=DEBUG"
     ports:
       - "80:80"
-      - "8080:8080" 
+      - "8080:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
-      - dev-network 
+      - dev-network
 
-  php-fpm:
+  php74-fpm:
+    image: php:7.4-fpm-alpine
+    container_name: php74-fpm
+    user: "${CURRENT_UID:-1000}:${CURRENT_GID:-1000}"
+    environment:
+      - PHP_FPM_USER=${CURRENT_UID:-1000}
+      - PHP_FPM_GROUP=${CURRENT_GID:-1000}
+    restart: unless-stopped
+    volumes:
+      - ./projects:/var/www/html
+    working_dir: /var/www/html
+    networks:
+      - dev-network
+
+  php83-fpm:
+    image: php:8.3-fpm-alpine
+    container_name: php83-fpm
+    user: "${CURRENT_UID:-1000}:${CURRENT_GID:-1000}"
+    environment:
+      - PHP_FPM_USER=${CURRENT_UID:-1000}
+      - PHP_FPM_GROUP=${CURRENT_GID:-1000}
+    restart: unless-stopped
+    volumes:
+      - ./projects:/var/www/html
+    working_dir: /var/www/html
+    networks:
+      - dev-network
+
+  php84-fpm:
     image: php:8.4-fpm-alpine
-    container_name: php-fpm
+    container_name: php84-fpm
     user: "${CURRENT_UID:-1000}:${CURRENT_GID:-1000}"
     environment:
       - PHP_FPM_USER=${CURRENT_UID:-1000}
@@ -39,7 +67,9 @@ services:
     container_name: nginx
     restart: unless-stopped
     depends_on:
-      - php-fpm
+      - php84-fpm
+      - php83-fpm
+      - php74-fpm
     volumes:
       - ./projects:/var/www/html
       - ./nginx/conf.d:/etc/nginx/conf.d:ro
