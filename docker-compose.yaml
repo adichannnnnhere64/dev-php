@@ -1,0 +1,57 @@
+version: "3.9"
+services:
+  traefik:
+    image: traefik:v3.6
+    container_name: traefik
+    restart: unless-stopped
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=web_dev-network"
+      - "--entrypoints.web.address=:80"
+      - "--api=true" 
+      - "--api.dashboard=true" 
+      - "--log.level=DEBUG"
+    ports:
+      - "80:80"
+      - "8080:8080" 
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - dev-network 
+
+  php-fpm:
+    image: php:8.4-fpm-alpine
+    container_name: php-fpm
+    user: "${CURRENT_UID:-1000}:${CURRENT_GID:-1000}"
+    environment:
+      - PHP_FPM_USER=${CURRENT_UID:-1000}
+      - PHP_FPM_GROUP=${CURRENT_GID:-1000}
+    restart: unless-stopped
+    volumes:
+      - ./projects:/var/www/html
+    working_dir: /var/www/html
+    networks:
+      - dev-network
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    restart: unless-stopped
+    depends_on:
+      - php-fpm
+    volumes:
+      - ./projects:/var/www/html
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    networks:
+      - dev-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.nginx.entrypoints=web"
+      - "traefik.http.routers.nginx.rule=HostRegexp(`[a-z]+\\.local`)"
+      - "traefik.http.routers.nginx.service=nginx-service"
+      - "traefik.http.services.nginx-service.loadbalancer.server.port=80"
+
+networks:
+  dev-network:
+    driver: bridge
